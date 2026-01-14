@@ -1,0 +1,253 @@
+--------------------------------------------------
+-- SERVICES
+--------------------------------------------------
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Stats = game:GetService("Stats")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+local FONT = Enum.Font.FredokaOne
+
+--------------------------------------------------
+-- CLEAN OLD GUI
+--------------------------------------------------
+
+pcall(function()
+	CoreGui:FindFirstChild("ServerDevourerGUI"):Destroy()
+end)
+
+--------------------------------------------------
+-- GUI ROOT
+--------------------------------------------------
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "ServerDevourerGUI"
+gui.ResetOnSpawn = false
+gui.Parent = CoreGui
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0,320,0,250)
+main.Position = UDim2.new(0.5,-160,0.5,-125)
+main.BackgroundColor3 = Color3.fromRGB(92,72,170)
+main.BorderSizePixel = 0
+main.Active = true
+main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0,18)
+
+--------------------------------------------------
+-- DRAG (PC + MOBILE)
+--------------------------------------------------
+
+local dragging, dragStart, startPos = false
+
+main.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1
+	or i.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = i.Position
+		startPos = main.Position
+	end
+end)
+
+UIS.InputChanged:Connect(function(i)
+	if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement
+	or i.UserInputType == Enum.UserInputType.Touch) then
+		local delta = i.Position - dragStart
+		main.Position = UDim2.new(
+			startPos.X.Scale,
+			startPos.X.Offset + delta.X,
+			startPos.Y.Scale,
+			startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+
+UIS.InputEnded:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1
+	or i.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+--------------------------------------------------
+-- TITLE (ANIMATED DARK RED)
+--------------------------------------------------
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,0,0,48)
+title.BackgroundTransparency = 1
+title.Text = "Server Devourer V6\nby jnxy"
+title.TextScaled = true
+title.Font = FONT
+title.TextColor3 = Color3.fromRGB(245,245,255)
+title.TextStrokeTransparency = 0
+title.TextStrokeColor3 = Color3.fromRGB(120,0,0)
+title.Parent = main
+
+RunService.RenderStepped:Connect(function()
+	local t = tick() * 1.5
+	local pulse = (math.sin(t) + 1) / 2
+	title.TextStrokeColor3 = Color3.fromRGB(80 + pulse * 120, 0, 0)
+end)
+
+--------------------------------------------------
+-- FPS + PING
+--------------------------------------------------
+
+local statsLabel = Instance.new("TextLabel")
+statsLabel.Size = UDim2.new(0.9,0,0,36)
+statsLabel.Position = UDim2.new(0.05,0,0.22,0)
+statsLabel.BackgroundTransparency = 1
+statsLabel.TextScaled = true
+statsLabel.Font = FONT
+statsLabel.TextColor3 = Color3.fromRGB(0,255,140)
+statsLabel.TextStrokeTransparency = 0
+statsLabel.TextStrokeColor3 = Color3.new(0,0,0)
+statsLabel.Text = "FPS: 0 | PING: 0"
+statsLabel.Parent = main
+
+local frames, lastTick, fps = 0, tick(), 0
+
+RunService.RenderStepped:Connect(function()
+	frames += 1
+	if tick() - lastTick >= 1 then
+		fps = frames
+		frames = 0
+		lastTick = tick()
+	end
+
+	local ping = 0
+	pcall(function()
+		ping = math.floor(
+			Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+		)
+	end)
+
+	statsLabel.Text = "FPS: "..fps.." | PING: "..ping
+end)
+
+--------------------------------------------------
+-- BUTTON CREATOR (PURPLE STROKE + RED GLOW)
+--------------------------------------------------
+
+local function makeButton(text, pos, color)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0.42,0,0,40)
+	b.Position = pos
+	b.Text = text
+	b.TextScaled = true
+	b.Font = FONT
+	b.TextColor3 = Color3.new(1,1,1)
+	b.TextStrokeTransparency = 0
+	b.TextStrokeColor3 = Color3.new(0,0,0)
+	b.BackgroundColor3 = color
+	b.BackgroundTransparency = 0.18
+	b.BorderSizePixel = 0
+	b.Parent = main
+
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0,14)
+
+	local baseStroke = Instance.new("UIStroke")
+	baseStroke.Color = Color3.fromRGB(60,20,90)
+	baseStroke.Thickness = 2
+	baseStroke.Parent = b
+
+	local glow = Instance.new("UIStroke")
+	glow.Color = Color3.fromRGB(255,60,60)
+	glow.Thickness = 0
+	glow.Transparency = 1
+	glow.Parent = b
+
+	b:SetAttribute("GlowOn", false)
+
+	RunService.RenderStepped:Connect(function()
+		if b:GetAttribute("GlowOn") then
+			local s = math.abs(math.sin(tick() * 3))
+			glow.Thickness = 2 + s * 2
+			glow.Transparency = 0.3 + s * 0.4
+		else
+			glow.Thickness = 0
+			glow.Transparency = 1
+		end
+	end)
+
+	return b
+end
+
+--------------------------------------------------
+-- LAG (VISUAL ONLY)
+--------------------------------------------------
+
+local lagEnabled = false
+local lagBtn = makeButton("LAG: OFF", UDim2.new(0.05,0,0.40,0), Color3.fromRGB(110,130,230))
+
+lagBtn.MouseButton1Click:Connect(function()
+	lagEnabled = not lagEnabled
+	lagBtn:SetAttribute("GlowOn", lagEnabled)
+	lagBtn.Text = lagEnabled and "LAG: ON" or "LAG: OFF"
+end)
+
+--------------------------------------------------
+-- XRAY + ESP (SOFT)
+--------------------------------------------------
+
+local xrayOn = false
+local saved = {}
+local esp = {}
+
+local xrayBtn = makeButton("XRAY: OFF", UDim2.new(0.53,0,0.40,0), Color3.fromRGB(200,70,90))
+
+local function enableXRay()
+	for _, p in ipairs(workspace:GetDescendants()) do
+		if p:IsA("BasePart")
+		and not p:IsDescendantOf(LocalPlayer.Character) then
+			saved[p] = p.Transparency
+			p.Transparency = 0.35
+		end
+	end
+end
+
+local function disableXRay()
+	for p, t in pairs(saved) do
+		if p and p.Parent then
+			p.Transparency = t
+		end
+	end
+	table.clear(saved)
+end
+
+local function enableESP()
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer and plr.Character then
+			local h = Instance.new("Highlight")
+			h.Adornee = plr.Character
+			h.FillTransparency = 0.4
+			h.Parent = CoreGui
+			esp[plr] = h
+		end
+	end
+end
+
+local function disableESP()
+	for _, h in pairs(esp) do
+		h:Destroy()
+	end
+	table.clear(esp)
+end
+
+xrayBtn.MouseButton1Click:Connect(function()
+	xrayOn = not xrayOn
+	xrayBtn:SetAttribute("GlowOn", xrayOn)
+	xrayBtn.Text = xrayOn and "XRAY: ON" or "XRAY: OFF"
+
+	if xrayOn then
+		enableXRay()
+		enableESP()
+	else
+		disableXRay()
+		disableESP()
+	end
+end)
